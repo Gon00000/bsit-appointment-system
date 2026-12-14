@@ -1,4 +1,4 @@
-// Presentation Layer (HTTP): receives requests, calls the business layer, returns JSON.
+
 const router = require('express').Router();
 const svc = require('../business/service');
 
@@ -9,9 +9,26 @@ const need = role => (req, res, next) => !req.session.user ? res.status(401).jso
   : role && req.session.user.role !== role ? res.status(403).json({ error: 'Admins only.' }) : next();
 const login = (req, user) => { req.session.user = user; return { user }; };
 
+// Login rate limit: 5 wrong attempts per device blocks logins for 10 minutes.
+const fails = new Map();
+const WINDOW = 10 * 60 * 1000;
+const limiter = (req, res, next) => {
+  const f = fails.get(req.ip);
+  if (f && f.n >= 5 && Date.now() - f.t < WINDOW) return res.status(429).json({ error: 'Too many attempts. Try again in 10 minutes.' });
+  next();
+};
+const loginHandler = h(async (req) => {
+  try { const r = login(req, await svc.login(req.body)); fails.delete(req.ip); return r; }
+  catch (e) {
+    const f = fails.get(req.ip);
+    fails.set(req.ip, { n: f && Date.now() - f.t < WINDOW ? f.n + 1 : 1, t: Date.now() });
+    throw e;
+  }
+});
+
 router.post('/register', h(async (req) => login(req, await svc.register(req.body))));
-router.post('/login', h(async (req) => login(req, await svc.login(req.body))));
-router.post('/logout', h(async (req) => req.session.destroy()));
+router.post('/login', limiter, loginHandler);
+router.post('/logout', h(async (req) => { req.session = null; }));
 router.get('/me', need(), h(async (req) => ({ user: req.session.user })));
 
 router.get('/slots', need(), h(async (req) => ({ free: await svc.freeSlots(req.query.date) })));

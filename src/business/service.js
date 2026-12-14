@@ -3,7 +3,7 @@ const bcrypt = require('bcryptjs');
 const repo = require('../data/repository');
 
 const fail = (msg, status = 400) => { throw Object.assign(new Error(msg), { status }); };
-const SLOTS = ['09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '16:00'];
+const SLOTS = ['09:00', '10:00', '11:00', '1:00', '2:00', '3:00', '4:00','5:00'];
 const APPT_TYPES = ['grade_verification', 'consultation'];
 const REQ_TYPES = ['signature', 'inquiry', 'wifi_voucher'];
 const APPT_FLOW = { pending: ['approved', 'rejected', 'cancelled'], approved: ['completed', 'rejected', 'cancelled'] };

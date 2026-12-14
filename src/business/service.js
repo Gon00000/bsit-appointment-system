@@ -1,4 +1,4 @@
-// Business Logic Layer: validation, scheduling rules, status updates. No SQL, no HTTP here.
+
 const bcrypt = require('bcryptjs');
 const repo = require('../data/repository');
 
@@ -11,9 +11,14 @@ const REQ_FLOW = { pending: ['in_progress', 'completed', 'rejected'], in_progres
 const safe = u => ({ id: u.id, fullName: u.full_name, email: u.email, role: u.role });
 const isWeekend = d => [0, 6].includes(new Date(d + 'T00:00:00').getDay());
 const today = () => new Date().toLocaleDateString('en-CA');
+const cleanEmail = e => String(e || '').trim().toLowerCase();
+const locks = new Set(); 
 
 async function register({ studentNo, fullName, email, password }) {
-  if (!studentNo || !fullName || !/^\S+@\S+\.\S+$/.test(email || '')) fail('Enter your student number, full name, and a valid email.');
+  studentNo = String(studentNo || '').trim();
+  fullName = String(fullName || '').trim();
+  email = cleanEmail(email);
+  if (!studentNo || !fullName || !/^\S+@\S+\.\S+$/.test(email)) fail('Enter your student number, full name, and a valid email.');
   if (!password || password.length < 6) fail('Password must be at least 6 characters.');
   if (await repo.findUserByEmail(email)) fail('That email is already registered.');
   if (await repo.findUserByStudentNo(studentNo)) fail('That student number is already registered.');
@@ -22,13 +27,13 @@ async function register({ studentNo, fullName, email, password }) {
 }
 
 async function login({ email, password }) {
-  const u = await repo.findUserByEmail(email || '');
+  const u = await repo.findUserByEmail(cleanEmail(email));
   if (!u || !(await bcrypt.compare(password || '', u.password_hash))) fail('Wrong email or password.', 401);
   return safe(u);
 }
 
 async function ensureAdmin() {
-  const email = process.env.ADMIN_EMAIL || 'admin@bsit.local';
+  const email = cleanEmail(process.env.ADMIN_EMAIL || 'admin@bsit.local');
   if (!(await repo.findUserByEmail(email)))
     await repo.createUser({ fullName: 'BSIT Admin', email, role: 'admin', hash: await bcrypt.hash(process.env.ADMIN_PASS || 'admin123', 10) });
 }
@@ -43,8 +48,16 @@ async function bookAppointment(user, { type, date, time, notes }) {
   if (!APPT_TYPES.includes(type)) fail('Choose an appointment type.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || date < today()) fail('Pick a date that is today or later.');
   if (isWeekend(date)) fail('Appointments are Monday to Friday only.');
-  if (!(await freeSlots(date)).includes(time)) fail('That time slot is taken. Pick another.');
-  await repo.createAppointment({ userId: user.id, type, date, time, notes });
+  const mine = await repo.listAppointments(user.id);
+  if (mine.some(a => ['pending', 'approved'].includes(a.status) && a.appt_date >= today()))
+    fail('You already have an active appointment. Cancel it or wait until it is done.');
+  const key = date + ' ' + time;
+  if (locks.has(key)) fail('That slot is being booked by someone else. Try again.');
+  locks.add(key);
+  try {
+    if (!(await freeSlots(date)).includes(time)) fail('That time slot is taken. Pick another.');
+    await repo.createAppointment({ userId: user.id, type, date, time, notes });
+  } finally { locks.delete(key); }
   await repo.addNotification(user.id, `Appointment requested for ${date} ${time}. Waiting for approval.`);
 }
 
@@ -59,12 +72,14 @@ async function updateAppointmentStatus(user, id, status) {
 
 async function submitRequest(user, { type, details }) {
   if (!REQ_TYPES.includes(type)) fail('Choose a request type.');
-  if (!details || details.trim().length < 5) fail('Add a few details (at least 5 characters).');
-  if (type === 'wifi_voucher') {
-    const open = (await repo.listRequests(user.id)).some(r => r.type === type && ['pending', 'in_progress'].includes(r.status));
-    if (open) fail('You already have an open Wi-Fi voucher request.');
-  }
-  await repo.createRequest({ userId: user.id, type, details: details.trim() });
+  details = String(details || '').trim();
+  if (details.length < 5) fail('Add a few details (at least 5 characters).');
+  if (details.length > 500) fail('Details are too long (500 characters max).');
+  const open = (await repo.listRequests(user.id)).filter(r => r.type === type && ['pending', 'in_progress'].includes(r.status));
+  if (type === 'wifi_voucher' && open.length) fail('You already have an open Wi-Fi voucher request.');
+  if (open.some(r => r.details.trim().toLowerCase() === details.toLowerCase()))
+    fail('You already sent this same request. Wait for the admin to answer it.');
+  await repo.createRequest({ userId: user.id, type, details });
   await repo.addNotification(user.id, 'Your request was submitted.');
 }
 

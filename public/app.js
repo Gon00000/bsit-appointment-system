@@ -54,7 +54,7 @@ async function dash() {
       <select name="type"><option value="signature">Dept Head signature</option><option value="inquiry">Other inquiry</option><option value="wifi_voucher">Wi-Fi voucher</option></select>
       <textarea name="details" rows="3" placeholder="Describe what you need" required></textarea><button>Send request</button></form>
   </div>`}
-  <div class="card"><h2>${adm ? 'All appointments' : 'My appointments'}</h2>${table(ap.map(a => `<tr>${who(a)}<td>${LABEL[a.type]}</td><td>${a.appt_date} ${a.appt_date} ${ampm(a.appt_time)}</td><td>${badge(a.status)}</td><td>${acts('a', a)}</td></tr>`), '<th>Type</th><th>When</th><th>Status</th><th></th>', 'No appointments yet.')}</div>
+  <div class="card"><h2>${adm ? 'All appointments' : 'My appointments'}</h2>${table(ap.map(a => `<tr>${who(a)}<td>${LABEL[a.type]}</td><td>${a.appt_date} ${ampm(a.appt_time)}</td><td>${badge(a.status)}</td><td>${acts('a', a)}</td></tr>`), '<th>Type</th><th>When</th><th>Status</th><th></th>', 'No appointments yet.')}</div>
   <div class="card"><h2>${adm ? 'All requests' : 'My requests'}</h2>${table(rq.map(r => `<tr>${who(r)}<td>${LABEL[r.type]}<br><small>${esc(r.details)}</small></td><td>${badge(r.status)}<br><small>${esc(r.admin_remarks)}</small></td><td>${acts('r', r)}</td></tr>`), '<th>Request</th><th>Status</th><th></th>', 'No requests yet.')}</div>
   <div class="card"><h2>Notifications</h2>${nt.length ? `<ul>${nt.map(n => `<li>${esc(n.message)}</li>`).join('')}</ul>` : '<p class="empty">Nothing new.</p>'}</div>`;
 

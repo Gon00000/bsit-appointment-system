@@ -59,7 +59,7 @@ async function bookAppointment(user, { type, date, time, notes }) {
     if (!(await freeSlots(date)).includes(time)) fail('That time slot is taken. Pick another.');
     await repo.createAppointment({ userId: user.id, type, date, time, notes });
   } finally { locks.delete(key); }
-  await repo.addNotification(user.id, `Appointment requested for ${date} ${time}. Waiting for approval.`);
+    await repo.addNotification(user.id, `Appointment requested for ${date} ${ampm(time)}. Waiting for approval.`);
 }
 
 async function updateAppointmentStatus(user, id, status) {

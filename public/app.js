@@ -63,7 +63,7 @@ async function dash() {
     $('#bf').onsubmit = submit('/appointments'); $('#rf').onsubmit = submit('/requests');
     $('#ad').onchange = async e => {
       const { free } = await api('/slots?date=' + e.target.value);
-      $('#at').innerHTML = free.length ? free.map(t => `<option>${t}</option>`).join('') : '<option value="">No slots (weekends are closed)</option>';
+      $('#at').innerHTML = free.length ? free.map(t => `<option value="${t}">${ampm(t)}</option>`).join('') : '<option value="">No slots (weekends are closed)</option>';
     };
   }
   document.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => {

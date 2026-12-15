@@ -1,4 +1,4 @@
-// Presentation Layer (browser): forms, tables, status tracking, admin dashboard. Talks only to /api.
+
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const api = async (url, method = 'GET', body) => {
@@ -6,6 +6,7 @@ const api = async (url, method = 'GET', body) => {
   const d = await r.json(); if (!r.ok) throw new Error(d.error); return d;
 };
 const LABEL = { grade_verification: 'Grade verification', consultation: 'Dept Head consultation', signature: 'Dept Head signature', inquiry: 'Other inquiry', wifi_voucher: 'Wi-Fi voucher' };
+const ampm = t => { const [h, m] = String(t).split(':'); return `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`; };
 const badge = s => `<span class="b ${s}">${s.replace('_', ' ')}</span>`;
 const NEXT_A = { pending: ['approved', 'rejected'], approved: ['completed', 'rejected'] };
 const NEXT_R = { pending: ['in_progress', 'completed', 'rejected'], in_progress: ['completed', 'rejected'] };

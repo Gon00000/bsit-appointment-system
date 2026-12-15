@@ -12,6 +12,7 @@ const safe = u => ({ id: u.id, fullName: u.full_name, email: u.email, role: u.ro
 const isWeekend = d => [0, 6].includes(new Date(d + 'T00:00:00').getDay());
 const today = () => new Date().toLocaleDateString('en-CA');
 const cleanEmail = e => String(e || '').trim().toLowerCase();
+const ampm = t => { const [h, m] = String(t).split(':'); return `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`; };
 const locks = new Set(); 
 
 async function register({ studentNo, fullName, email, password }) {
